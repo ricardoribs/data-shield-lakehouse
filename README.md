@@ -206,7 +206,7 @@ streamlit run dashboard.py
 
 ---
 
-## 📌 Diferenciais do Projeto
+## Diferenciais do Projeto
 
  Arquitetura **end-to-end**, não só scripts isolados
  Uso real de **Streaming + Lakehouse**
