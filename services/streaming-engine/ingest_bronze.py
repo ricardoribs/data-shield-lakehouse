@@ -52,5 +52,5 @@ query = df_parsed.writeStream \
     .option("path", "s3a://bronze/transactions") \
     .start()
 
-print("💾 Ingestão iniciada... Escutando Kafka e gravando no MinIO (Bronze).")
+print("Ingestão iniciada... Escutando Kafka e gravando no MinIO (Bronze).")
 query.awaitTermination()

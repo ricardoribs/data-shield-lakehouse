@@ -1,228 +1,216 @@
-# Data Shield Enterprise | End-to-End Data Lakehouse
+# Data Shield Lakehouse
 
-## Projeto de Engenharia de Dados com foco em Detecção de Fraudes em Tempo Real
+## Executive Summary
 
-O **Data Shield Enterprise** simula uma arquitetura **realista de Big Data usada em fintechs, bancos e empresas de meios de pagamento** para **detecção de fraudes financeiras em tempo quase real**.
+Data Shield Lakehouse is a local demonstration of an end-to-end data platform for synthetic payment transactions. It combines Kafka, Spark Structured Streaming, Delta Lake, MinIO, a batch analytics pipeline, an anomaly-scoring exercise, and a Streamlit dashboard.
 
-O objetivo não é só mover dados, mas **transformar eventos brutos em inteligência acionável**, aplicando boas práticas modernas de **Engenharia de Dados, Lakehouse e Machine Learning**.
+The project demonstrates data engineering patterns and their integration. It is not a production fraud detection system and must not be used to make financial or customer decisions.
 
-> Pense nisso como um *mini ecossistema de dados corporativo*, rodando 100% em Docker, do evento ao dashboard.
+## Business Context
 
----
+Payment platforms need to ingest transaction events, retain a traceable history, transform raw records into trusted analytical datasets, and make operational indicators available to analysts. This project demonstrates those steps with generated data and a small local container stack.
 
-## Dashboard – Monitoramento em Tempo Quase Real
-
-![Streamlit Dashboard](https://github.com/ricardoribs/data-shield-lakehouse/blob/main/streamlit.PNG)
-
-> Visualização em tempo quase real das transações financeiras, incluindo volume de operações, distribuição de valores e alertas de possíveis fraudes.
-
----
-
-## Problema de Negócio Simulado
-
-Empresas que processam pagamentos precisam:
-
-* Detectar **transações suspeitas rapidamente**
-* Escalar ingestão de eventos (milhares por segundo)
-* Garantir **consistência, rastreabilidade e histórico** dos dados
-* Disponibilizar **KPIs e alertas em tempo real** para áreas de risco
-
-Este projeto resolve exatamente isso, simulando um fluxo completo de **anti-fraude orientado a dados**.
-
----
-
-## Arquitetura da Solução
-
-Arquitetura **Lakehouse com Medallion Architecture**, totalmente containerizada:
-
-### Ingestão (Streaming)
-
-* **Producer:** Script Python (`producer.py`) gerando transações financeiras sintéticas com **Faker**
-* **Mensageria:** **Apache Kafka** para ingestão distribuída e alta vazão
-* **Consumo:** **Apache Spark Structured Streaming**
-
-### Armazenamento (Data Lake)
-
-* **MinIO** como Object Storage compatível com **Amazon S3**
-* **Delta Lake** como formato de armazenamento
-
-  * ACID Transactions
-  * Time Travel
-  * Schema Enforcement
-
-### Processamento de Dados (ETL)
-
-**Medallion Architecture aplicada na prática:**
-
-*  **Bronze Layer**
-  Dados brutos consumidos diretamente do Kafka (eventos como chegam)
-
-*  **Silver Layer**
-  Limpeza, deduplicação, normalização de schema e enriquecimento
-
-*  **Gold Layer**
-  Dados agregados prontos para consumo analítico e indicadores de negócio
-
-###  Machine Learning (Detecção de Fraudes)
-
-* Modelo **K-Means (Spark MLlib)**
-* Clusterização de transações com base em:
-
-  * Valor
-  * Frequência
-  * Padrões comportamentais
-* **Outliers identificados como potenciais fraudes**
-
->  O foco não é o modelo em si, mas **como ML se integra ao pipeline de dados em produção**.
-
-###  Visualização e Monitoramento
-
-* **Streamlit** para dashboard interativo
-* Leitura direta dos dados processados no MinIO (S3)
-* KPIs em tempo quase real:
-
-  * Volume de transações
-  * Distribuição de valores
-  * Alertas de possíveis fraudes
-
----
-
-##  Arquitetura Visual (Mermaid)
+## Architecture Overview
 
 ```mermaid
-graph LR
-    %% Estilos compatíveis com GitHub
-    classDef source fill:#e1f5fe,stroke:#01579b,stroke-width:2px;
-    classDef stream fill:#fff3e0,stroke:#e65100,stroke-width:2px;
-    classDef spark fill:#f3e5f5,stroke:#4a148c,stroke-width:2px;
-    classDef storage fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px,stroke-dasharray: 5 5;
-    classDef viz fill:#ffebee,stroke:#b71c1c,stroke-width:2px;
-
-    %% Fontes de dados
-    subgraph Sources [Fonte de Dados]
-        Producer[Producer.py
-Faker Data]:::source
-    end
-
-    %% Ingestão
-    subgraph Ingestion [Ingestao & Streaming]
-        Kafka[Apache Kafka
-Topic: transactions]:::stream
-    end
-
-    %% Processamento
-    subgraph Processing [Spark Engine & ML]
-        SparkBronze[Spark Ingest Bronze]:::spark
-        SparkSilver[Spark Process Silver]:::spark
-        SparkGold[Spark Process Gold]:::spark
-        SparkML[Spark ML Training
-K-Means]:::spark
-    end
-
-    %% Lakehouse
-    subgraph Lakehouse [MinIO Data Lake]
-        Bronze[(Bronze Raw Data)]:::storage
-        Silver[(Silver Refined Data)]:::storage
-        Gold[(Gold Aggregations & ML)]:::storage
-    end
-
-    %% Consumo
-    subgraph Serving [Visualizacao]
-        Dashboard[Streamlit Dashboard]:::viz
-    end
-
-    %% Fluxo
-    Producer --> Kafka
-    Kafka --> SparkBronze
-    SparkBronze --> Bronze
-
-    Bronze --> SparkSilver
-    SparkSilver --> Silver
-
-    Silver --> SparkGold
-    Silver --> SparkML
-
-    SparkGold --> Gold
-    SparkML --> Gold
-
-    Gold --> Dashboard
+flowchart TD
+    producer[Synthetic transaction producer] --> kafka[Apache Kafka]
+    kafka --> streaming[Spark Structured Streaming]
+    streaming --> bronze[Bronze Delta table]
+    bronze --> silver[Silver batch job]
+    silver --> aggregation[Gold aggregation]
+    silver --> anomaly[K-Means anomaly exercise]
+    aggregation --> sales[Store sales dataset]
+    anomaly --> results[Anomaly results]
+    sales --> dashboard[Streamlit dashboard]
+    results --> dashboard
 ```
 
----
+### Processing Flow
 
-## Stack Tecnológica
+| Stage | Processing mode | Current behavior | Output |
+| --- | --- | --- | --- |
+| Event generation | Continuous | Faker generates a synthetic transaction approximately every 0.5 seconds. | Kafka topic **transactions** |
+| Bronze ingestion | Continuous | Spark reads Kafka JSON, applies a fixed schema, and appends records to Delta. | **s3a://bronze/transactions** |
+| Silver refinement | On demand | Selects analytical fields, casts amount and timestamp, and removes duplicate transaction IDs. The CPF field is excluded. | **s3a://silver/transactions** |
+| Gold aggregation | On demand | Groups Silver records by merchant and calculates total amount and transaction count. | **s3a://gold/vendas_por_loja** |
+| Anomaly exercise | On demand | Fits K-Means with two clusters using transaction amount as the only feature. The cluster with the higher centroid is labeled **SUSPEITA**. | **s3a://gold/ml_fraud_detection** |
+| Dashboard | Local application | Reads the two Gold datasets and presents store metrics, a revenue chart, and the anomaly label distribution. | Browser UI |
 
-* **Linguagem:** Python 3.8+
-* **Processamento:** Apache Spark 3.5 (PySpark)
-* **Streaming:** Apache Kafka & Zookeeper
-* **Storage:** MinIO (S3 Compatible)
-* **Formato:** Delta Lake
-* **Machine Learning:** Spark MLlib
-* **Infraestrutura:** Docker & Docker Compose
-* **Visualização:** Streamlit & Plotly
+Bronze ingestion runs continuously after it is submitted. Silver, Gold, and model processing are separate batch jobs; the project does not schedule or automatically chain them.
 
----
+## Data Products
 
-## Como Executar o Projeto
+| Dataset | Location | Main fields |
+| --- | --- | --- |
+| Bronze transactions | **s3a://bronze/transactions** | transaction_id, client_name, cpf, amount, store_name, category, payment_method, transaction_date, city, state |
+| Silver transactions | **s3a://silver/transactions** | transaction_id, client_name, amount, store_name, category, payment_method, transaction_date, city, state |
+| Store sales | **s3a://gold/vendas_por_loja** | store_name, total_vendas, qtd_transacoes |
+| Anomaly results | **s3a://gold/ml_fraud_detection** | transaction_id, client_name, amount, store_name, is_anomaly |
 
-### Pré-requisitos
+The anomaly output uses the labels **SUSPEITA** and **NORMAL**, as defined by the current implementation.
 
-* Docker
-* Docker Compose
+## Technology Stack
 
-### Clone o repositório
+| Area | Technology |
+| --- | --- |
+| Event generation | Python and Faker |
+| Messaging | Apache Kafka and ZooKeeper |
+| Stream and batch processing | Apache Spark 3.5.0 and PySpark |
+| Table format | Delta Lake 3.0.0 |
+| Object storage | MinIO with the S3 API |
+| Dashboard | Streamlit, Pandas, and Plotly |
+| Local infrastructure | Docker Compose |
 
-```bash
-git clone https://github.com/ricardoribs/data-shield-lakehouse.git
-cd data-shield-lakehouse
-```
+The Compose file also starts Redis and Confluent Control Center. Redis is not currently used by the application code. Control Center provides a Kafka administration interface.
 
-### Suba toda a infraestrutura
+## Repository Structure
 
-```bash
-docker-compose up -d
-```
+    .
+    |-- dashboard.py
+    |-- docker-compose.yaml
+    |-- infra/
+    |   |-- docker/
+    |   +-- Dockerfile.spark
+    |-- scripts/
+    |   |-- producer.py
+    |   |-- process_silver.py
+    |   |-- process_gold.py
+    |   +-- train_model.py
+    +-- services/
+        +-- streaming-engine/
+            |-- ingest_bronze.py
+            |-- producer.py
+            |-- process_silver.py
+            |-- process_gold.py
+            +-- train_model.py
 
-### Inicie o gerador de eventos
+Docker Compose mounts **services/streaming-engine** into the Spark containers at **/app**. The **scripts** directory contains copies of the producer and batch jobs; the Compose setup uses the files under **services/streaming-engine**.
 
-```bash
-docker exec -it spark-master python3 /app/producer.py
-```
+## Local Setup
 
-### Execute os pipelines de dados
+### Prerequisites
 
-Os scripts devem ser submetidos via `spark-submit`:
+- Git
+- Docker Engine or Docker Desktop with the Docker Compose plugin
+- Python 3.8 or later on the host for the dashboard
+- Internet access while building the Spark image and installing Python packages
 
-* `ingest_bronze.py` → Ingestão Streaming
-* `process_silver.py` → Limpeza e padronização
-* `process_gold.py` → Agregações e KPIs
-* `train_model.py` → Treinamento do modelo de fraude
+### Start the Infrastructure
 
-### Visualize o Dashboard
+Clone the repository and start the services from its root directory:
 
-```bash
-streamlit run dashboard.py
-```
+    git clone https://github.com/ricardoribs/data-shield-lakehouse.git
+    cd data-shield-lakehouse
+    docker compose up -d --build
 
----
+Check service status:
 
-## Diferenciais do Projeto
+    docker compose ps
 
- Arquitetura **end-to-end**, não só scripts isolados
- Uso real de **Streaming + Lakehouse**
- ML integrado ao pipeline (não notebook jogado)
- Infraestrutura reproduzível via Docker
- Padrão próximo ao encontrado em empresas de grande porte
+The local service endpoints are:
 
----
+| Service | Address |
+| --- | --- |
+| Kafka host listener | localhost:9092 |
+| ZooKeeper | localhost:2181 |
+| MinIO API | http://localhost:9000 |
+| MinIO Console | http://localhost:9001 |
+| Spark Master UI | http://localhost:8080 |
+| Confluent Control Center | http://localhost:9021 |
+| Redis | localhost:6379 |
 
-## Sobre o Autor
+### Create MinIO Buckets
 
-**Ricardo Ribeiro**
-Engenheiro de Dados | Analytics | Big Data
+Before running Spark jobs, open the MinIO Console at **http://localhost:9001** and create these buckets:
 
-* LinkedIn: [https://www.linkedin.com/in/ricardo-ribeiro12](https://www.linkedin.com/in/ricardo-ribeiro12)
+- **bronze**
+- **silver**
+- **gold**
 
----
+The jobs write to these bucket names through the S3-compatible API. The Compose file and application scripts currently contain local demo credentials. Keep them restricted to a local environment and replace them with managed secrets before any shared or deployed use.
 
-> *Este projeto foi desenvolvido com foco em demonstrar capacidade técnica prática para vagas de Engenharia de Dados, Analytics Engineer e áreas correlatas.*
+### Run the Pipeline
+
+Use separate terminals for the continuous ingestion job and the event producer.
+
+Submit Bronze ingestion:
+
+    docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /app/ingest_bronze.py
+
+The producer imports **Faker** and **kafka-python**. Install them in the running Spark container if they are not already available:
+
+    docker compose exec spark-master python3 -m pip install Faker kafka-python
+
+Start the producer:
+
+    docker compose exec spark-master python3 /app/producer.py
+
+The producer runs until interrupted. After Bronze has accumulated data, run the batch jobs as needed:
+
+    docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /app/process_silver.py
+    docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /app/process_gold.py
+    docker compose exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /app/train_model.py
+
+Run Silver before Gold and the anomaly job. The batch jobs overwrite their target Delta tables on each successful run.
+
+### Run the Dashboard
+
+The dashboard runs on the host and reads the Gold data from MinIO. Create a virtual environment and install its dependencies:
+
+    python -m venv .venv
+
+On Windows PowerShell:
+
+    .venv\Scripts\Activate.ps1
+
+On macOS or Linux:
+
+    source .venv/bin/activate
+
+Install the dashboard packages and start Streamlit:
+
+    python -m pip install streamlit pandas plotly pyarrow s3fs
+    streamlit run dashboard.py
+
+Open the local URL printed by Streamlit, typically **http://localhost:8501**. Dashboard data reads are cached for 30 seconds. The dashboard currently uses the local MinIO endpoint and demo credentials configured in **dashboard.py**.
+
+## Dashboard Demonstration
+
+The preview below is populated with synthetic transaction data for illustration.
+
+![Dashboard overview of store sales and anomaly monitoring](assets/dashboard-demo.png)
+
+## Operations
+
+Follow service logs when diagnosing startup or connectivity issues:
+
+    docker compose logs -f kafka minio spark-master spark-worker
+
+Stop and remove the Compose services:
+
+    docker compose down
+
+No persistent Docker volume is configured for MinIO. Data stored inside the MinIO container is therefore not retained when that container is removed.
+
+## Current Scope and Limitations
+
+- Transaction records are generated synthetic examples. The producer includes a CPF-shaped field in Bronze; Silver excludes it.
+- The anomaly job is an unsupervised demonstration based only on transaction amount. A high-value cluster is not proof of fraud, and the output is not a validated risk score.
+- There is no labeled training set, model evaluation, threshold calibration, model registry, or alert delivery.
+- Silver, Gold, and anomaly outputs are batch jobs and overwrite their target locations. There is no incremental orchestration or automated refresh.
+- The dashboard returns empty data frames when a read fails, so missing data and storage errors can appear similar in the UI.
+- Kafka uses plaintext listeners, MinIO uses local demo credentials, and the Compose setup does not provide production access controls or durable storage.
+- Python dependencies are not declared in a lock file. Producer dependencies are installed manually in the running Spark container.
+
+
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full text.
+
+## Attribution
+
+Project author: Ricardo Ribeiro
+
+LinkedIn: [Ricardo Ribeiro](https://www.linkedin.com/in/ricardo-ribeiro12)

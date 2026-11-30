@@ -18,12 +18,12 @@ spark = SparkSession.builder \
 
 spark.sparkContext.setLogLevel("ERROR")
 
-print("🚀 Lendo dados da camada SILVER...")
+print("Lendo dados da camada SILVER...")
 try:
     df_silver = spark.read.format("delta").load("s3a://silver/transactions")
 
     # --- KPI 1: Vendas por Loja (Merchant) ---
-    print("📊 Calculando KPI: Vendas por Loja...")
+    print("Calculando KPI: Vendas por Loja...")
     df_vendas_loja = df_silver.groupBy("store_name") \
         .agg(
             sum("amount").alias("total_vendas"),
@@ -31,14 +31,14 @@ try:
         ) \
         .orderBy(desc("total_vendas"))
 
-    print("💾 Salvando na camada GOLD...")
+    print("Salvando na camada GOLD...")
     df_vendas_loja.write.format("delta").mode("overwrite").save("s3a://gold/vendas_por_loja")
-    
-    print("✅ Tabela 'vendas_por_loja' salva!")
+
+    print("Tabela 'vendas_por_loja'salva!")
     print("\n--- RESUMO DE VENDAS POR LOJA ---")
     df_vendas_loja.show(10, truncate=False)
 
 except Exception as e:
-    print("❌ ERRO NA GOLD:", str(e))
+    print("ERRO NA GOLD:", str(e))
 
 spark.stop()

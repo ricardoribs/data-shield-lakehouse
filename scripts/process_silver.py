@@ -18,13 +18,13 @@ spark = SparkSession.builder \
 
 spark.sparkContext.setLogLevel("ERROR")
 
-print("🚀 Lendo dados da camada BRONZE...")
+print("Lendo dados da camada BRONZE...")
 
 try:
     df_bronze = spark.read.format("delta").load("s3a://bronze/transactions")
-    
-    print("🧹 Limpando e Transformando dados...")
-    
+
+    print("Limpando e Transformando dados...")
+
     # SELEÇÃO CORRIGIDA (SEM RENOMEAR, POIS JÁ VEM CERTO)
     df_silver = df_bronze.select(
         col("transaction_id"),
@@ -39,16 +39,16 @@ try:
     ).dropDuplicates(["transaction_id"])
 
     qtd = df_silver.count()
-    print(f"📊 Total de registros processados: {qtd}")
+    print(f"Total de registros processados: {qtd}")
 
     if qtd > 0:
-        print("💾 Salvando na camada SILVER...")
+        print("Salvando na camada SILVER...")
         df_silver.write.format("delta").mode("overwrite").save("s3a://silver/transactions")
-        print("✅ Processamento Silver concluído com sucesso!")
+        print("Processamento Silver concluído com sucesso!")
     else:
-        print("⚠️ Nenhum dado encontrado no Bronze.")
+        print("Nenhum dado encontrado no Bronze.")
 
 except Exception as e:
-    print("\n❌ ERRO NO PROCESSAMENTO:", str(e))
+    print("\n ERRO NO PROCESSAMENTO:", str(e))
 
 spark.stop()

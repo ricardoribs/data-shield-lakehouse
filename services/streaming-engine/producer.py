@@ -9,14 +9,14 @@ from kafka import KafkaProducer
 # Dentro da rede do Docker, usamos o nome do serviço "kafka"
 # A porta 29092 é geralmente usada para comunicação interna entre containers
 KAFKA_TOPIC = "transactions"
-KAFKA_BOOTSTRAP_SERVERS = ['kafka:29092'] 
+KAFKA_BOOTSTRAP_SERVERS = ['kafka:29092']
 
 fake = Faker('pt_BR') # Gera nomes brasileiros
 
 def serializer(message):
     return json.dumps(message).encode('utf-8')
 
-print(f"⏳ Tentando conectar ao Kafka em: {KAFKA_BOOTSTRAP_SERVERS}...")
+print(f"Tentando conectar ao Kafka em: {KAFKA_BOOTSTRAP_SERVERS}...")
 
 # Inicializa o Producer
 try:
@@ -24,14 +24,14 @@ try:
         bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
         value_serializer=serializer
     )
-    print("✅ Conectado ao Kafka com sucesso!")
+    print("Conectado ao Kafka com sucesso!")
 except Exception as e:
-    print(f"❌ Erro crítico ao conectar no Kafka: {e}")
+    print(f"Erro crítico ao conectar no Kafka: {e}")
     print("Dica: Se a porta 29092 falhar, tente mudar o código para 'kafka:9092'")
     exit(1)
 
 # Loop Infinito de Geração de Dados
-print(f"🚀 Iniciando envio de dados simulados para o tópico '{KAFKA_TOPIC}'...")
+print(f"Iniciando envio de dados simulados para o tópico '{KAFKA_TOPIC}'...")
 
 try:
     while True:
@@ -50,13 +50,13 @@ try:
 
         # Envia para o Kafka
         producer.send(KAFKA_TOPIC, transaction)
-        
+
         # Mostra na tela para você saber que está rodando
-        print(f"📤 Enviado: {transaction['client_name']} | R$ {transaction['amount']} | {transaction['store_name']}")
+        print(f"Enviado: {transaction['client_name']} | R$ {transaction['amount']} | {transaction['store_name']}")
 
         # Aguarda um pouco para não travar o log (0.5 segundos)
         time.sleep(0.5)
 
 except KeyboardInterrupt:
-    print("\n🛑 Parando o gerador de dados...")
+    print("\nParando o gerador de dados...")
     producer.close()
